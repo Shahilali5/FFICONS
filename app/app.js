@@ -408,7 +408,7 @@ function renderApiDocs() {
       <div id="api-test-out" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;"></div>
     </div>
     <div class="panel">
-      <h3>CDN Endpoints (Zero Rate Limits)</h3>
+      <h3>CDN and GitHub Raw endpoints</h3>
       <pre>Item Icon (PNG):  ${CDN_BASE}/PNG/{itemID}.png
 Profile Icon:     ${CDN_BASE}/profile/icons/{id}.png
 Character Art:    ${CDN_BASE}/chars/{charID}.png
@@ -430,14 +430,30 @@ curl -I "${CDN_BASE}/PNG/907092607.png"</pre>
 
   const runTest = () => {
     const id = $("api-test-id").value.trim() || "907092607";
-    const url = `${CDN_BASE}/PNG/${id}.png`;
-    $("api-test-out").innerHTML = `
-      <img src="${url}" style="width:72px;height:72px;object-fit:contain;background:var(--surface-2);border-radius:10px;padding:6px;" />
+    const out = $("api-test-out");
+    if (!/^\d+$/.test(id)) {
+      out.textContent = "Enter a numeric item ID.";
+      return;
+    }
+    out.innerHTML = `
+      <img alt="Item ${id}" width="72" height="72" style="object-fit:contain;border-radius:10px" />
       <div>
-        <div><strong>${url}</strong></div>
-        <button class="pill-btn outline" style="margin-top:6px" id="api-copy-test">Copy URL</button>
+        <strong role="status">Checking jsDelivr…</strong>
+        <div class="tested-url"></div>
+        <button class="pill-btn outline" style="margin-top:6px" id="api-copy-test" disabled>Copy URL</button>
       </div>`;
-    $("api-copy-test").onclick = () => copyText(url, "CDN URL copied");
+    const result = out.querySelector("strong");
+    const address = out.querySelector(".tested-url");
+    const copy = $("api-copy-test");
+    attachImageWithFallback(out.querySelector("img"), [
+      {url: `${CDN_BASE}/PNG/${id}.png`, label: "jsDelivr"},
+      {url: `${RAW_BASE}/PNG/${id}.png`, label: "GitHub Raw fallback"},
+    ], (label, url) => {
+      result.textContent = url ? label : "Unavailable on jsDelivr and GitHub Raw";
+      address.textContent = url || "";
+      copy.disabled = !url;
+      copy.onclick = () => copyText(url, "Image URL copied");
+    });
   };
   $("api-test-btn").onclick = runTest;
   runTest();

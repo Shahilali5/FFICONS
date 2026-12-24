@@ -1,6 +1,6 @@
 # 🎮 FFICONS API – Free Fire Item Icons CDN
 
-> **Free Fire Icon API with no watermarks | Fast CDN delivery | Free, no rate limits**
+> **Free Fire Icon API with no watermarks | Fast CDN delivery | Free access**
 
 **FFICONS** is a lightweight, high-performance API that delivers clean Free Fire item icons directly via CDN. Perfect for game panels, Discord bots, trading websites, and community tools.
 
@@ -34,6 +34,10 @@ https://cdn.jsdelivr.net/gh/Shahilali5/FFICONS@main/PNG/{item_ID}.png
 ```
 
 Simply replace `{item_ID}` with any Free Fire item ID to get the icon.
+
+The scheduled updater checks up to 500 missing IDs per run and converts supported WebP and JPEG sources to PNG. It moves failed IDs to the back of the queue. Previously published images are preserved.
+
+If jsDelivr returns an error for a published icon, try `https://raw.githubusercontent.com/Shahilali5/FFICONS/main/PNG/{item_ID}.png` or use the [icon tester](https://shahilali5.github.io/FFICONS/icon-api.html) to check both hosts.
 
 ### Live Example
 ```
@@ -165,12 +169,12 @@ downloadIcon('907092607');
 ✅ **Simple URL Structure** – Just append item ID  
 ✅ **Fast CDN Delivery** – Powered by jsDelivr (global CDN)  
 ✅ **Completely Free** – No API keys, no authentication required  
-✅ **No Rate Limits** – Unlimited requests  
+✅ **Automatic uploads** – Missing icons are checked every 12 hours.<br>
 ✅ **Zero Dependencies** – Just standard HTTPS GET requests  
 ✅ **Regular Updates** – New Free Fire items added periodically  
 ✅ **Optimized Images** – Compressed PNG files for fast loading  
 ✅ **Cross-Origin Support** – Works with CORS headers  
-✅ **Stable & Reliable** – 99.9% uptime via jsDelivr
+✅ **Fallback links** – The API tester checks GitHub Raw when jsDelivr fails.
 
 ---
 
