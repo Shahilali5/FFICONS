@@ -6,7 +6,12 @@ const RAW_BASE = `https://raw.githubusercontent.com/${REPO}/main`;
 const FF_RES_BASE = "https://raw.githubusercontent.com/0xme/ff-resources/refs/heads/main/pngs/300x300";
 const SHAH_ICON_BASE = "https://cdn.jsdelivr.net/gh/ShahGCreator/icon@main/PNG";
 const SHAH_DATA_URL = "https://ff-item.pages.dev/data.msgpack.gz";
-const PER_PAGE = 80;
+const PER_PAGE = 9;
+const featured = new Map([
+  "907192401", "710040006", "211039063",
+  "904029011", "710037008", "907194206",
+  "203000979", "710045007", "907292501",
+].map((id, index) => [id, index]));
 
 const RARITY_COLOR = {
   WHITE: "#94a3b8",
@@ -25,7 +30,7 @@ const state = {
   page: 1,
   search: "",
   az: "",
-  sort: "name-asc",
+  sort: "featured",
   filters: { rarity: "", type: "", collection: "", version: "", hosted: "" },
   items: [],
   itemById: new Map(),
@@ -251,7 +256,10 @@ function buildActiveList() {
   }
 
   const s = state.sort;
-  if (s === "name-asc") list.sort((a, b) => (a.description || a.itemID).localeCompare(b.description || b.itemID));
+  if (s === "featured" && state.tab === "items") {
+    const rank = item => featured.get(item.itemID) ?? featured.size;
+    list.sort((a, b) => rank(a) - rank(b));
+  } else if (s === "name-asc") list.sort((a, b) => (a.description || a.itemID).localeCompare(b.description || b.itemID));
   else if (s === "name-desc") list.sort((a, b) => (b.description || b.itemID).localeCompare(a.description || a.itemID));
   else if (s === "id-asc") list.sort((a, b) => a.itemID.localeCompare(b.itemID, undefined, { numeric: true }));
   else if (s === "id-desc") list.sort((a, b) => b.itemID.localeCompare(a.itemID, undefined, { numeric: true }));
@@ -282,7 +290,7 @@ function renderGrid() {
   const start = (state.page - 1) * PER_PAGE;
   const slice = state.filtered.slice(start, start + PER_PAGE);
 
-  $("status-text").textContent = `Showing ${slice.length.toLocaleString()} of ${total.toLocaleString()} results`;
+  $("status-text").textContent = `${total ? (start + 1).toLocaleString() : 0}–${(start + slice.length).toLocaleString()} of ${total.toLocaleString()} results`;
   grid.innerHTML = "";
 
   if (!slice.length) {
@@ -295,38 +303,41 @@ function renderGrid() {
   for (const item of slice) {
     const card = document.createElement("article");
     card.className = "card";
-    const rColor = RARITY_COLOR[item.Rare] || "transparent";
     const isFav = state.favorites.has(item.itemID);
-
+    card.style.setProperty("--rarity", RARITY_COLOR[item.Rare] || "var(--border)");
     card.innerHTML = `
-      <div class="card-thumb">
-        <span class="rarity-bar" style="background:${rColor}"></span>
-        <img loading="lazy" alt="${(item.description || item.itemID).replace(/"/g, "&quot;")}" />
-        <button class="card-fav ${isFav ? "saved" : ""}" title="Toggle Favorite">${isFav ? "★" : "☆"}</button>
-      </div>
-      <div class="card-body">
-        <div class="card-title">${item.description || "(Unnamed)"}</div>
-        <div class="card-sub"><span>#${item.itemID}</span><span>${item.tag || item.itemType || ""}</span></div>
-      </div>
+      <button class="card-open">
+        <span class="card-thumb"><img alt="" /></span>
+        <span class="card-title"></span>
+        <span class="card-sub"></span>
+      </button>
+      <button class="card-fav ${isFav ? "saved" : ""}" aria-pressed="${isFav}" aria-label="Favorite" title="Toggle favorite">${isFav ? "★" : "☆"}</button>
     `;
-
-    const img = card.querySelector("img");
-    attachImageWithFallback(img, getUrlsForItem(item));
+    card.querySelector(".card-title").textContent = item.description || "(Unnamed)";
+    card.querySelector(".card-sub").textContent = "#" + item.itemID;
+    const urls = getUrlsForItem(item);
+    if (featured.has(item.itemID) && (!item._kind || item._kind === "png")) {
+      urls.unshift({ url: `./app/featured/${item.itemID}.webp` });
+    }
+    attachImageWithFallback(card.querySelector("img"), urls);
 
     card.querySelector(".card-fav").addEventListener("click", (e) => {
       e.stopPropagation();
       toggleFavorite(item.itemID);
       e.currentTarget.classList.toggle("saved", state.favorites.has(item.itemID));
+      e.currentTarget.setAttribute("aria-pressed", state.favorites.has(item.itemID));
       e.currentTarget.textContent = state.favorites.has(item.itemID) ? "★" : "☆";
     });
 
-    card.addEventListener("click", () => openModal(item));
+    card.querySelector(".card-open").addEventListener("click", () => openModal(item));
     frag.appendChild(card);
   }
   grid.appendChild(frag);
 
   pag.classList.toggle("hidden", pages <= 1);
-  $("page-info").textContent = `Page ${state.page} of ${pages}`;
+  $("page-number").value = state.page;
+  $("page-number").max = pages;
+  $("page-info").textContent = `/ ${pages.toLocaleString()}`;
   $("page-prev").disabled = state.page <= 1;
   $("page-next").disabled = state.page >= pages;
 }
@@ -441,6 +452,7 @@ function openModal(item) {
   $("act-fav").textContent = state.favorites.has(id) ? "★ Saved" : "☆ Favorite";
   $("act-fav").onclick = () => {
     toggleFavorite(id);
+    if (state.tab !== "favorites") renderGrid();
     $("act-fav").textContent = state.favorites.has(id) ? "★ Saved" : "☆ Favorite";
   };
 
@@ -460,6 +472,9 @@ function render() {
   const isFonts = state.tab === "fonts";
   const isApi = state.tab === "api";
 
+  $("section-title").textContent = document.querySelector(".tab.active").firstChild.textContent.trim();
+  $("filter-toggle").classList.toggle("hidden", !isItems && state.tab !== "chars");
+  $("filter-panel").classList.toggle("hidden", $("filter-toggle").getAttribute("aria-expanded") !== "true");
   $("toolbar").classList.toggle("hidden", isFonts || isApi);
   $("filters-row").classList.toggle("hidden", !isItems);
   $("grid-view").classList.toggle("hidden", isFonts || isApi);
@@ -467,7 +482,9 @@ function render() {
   $("api-view").classList.toggle("hidden", !isApi);
   $("pagination").classList.toggle("hidden", isFonts || isApi);
 
-  const hasFilters = state.search || state.az || Object.values(state.filters).some(Boolean);
+  const activeFilters = state.az || (isItems && Object.values(state.filters).some(Boolean));
+  const hasFilters = state.search || activeFilters;
+  $("filter-toggle").classList.toggle("active", Boolean(activeFilters));
   $("btn-reset").classList.toggle("hidden", !hasFilters);
 
   renderAZ();
@@ -541,12 +558,31 @@ async function init() {
 }
 
 // Event listeners
+$("filter-toggle").addEventListener("click", e => {
+  const hidden = $("filter-panel").classList.toggle("hidden");
+  e.currentTarget.setAttribute("aria-expanded", String(!hidden));
+});
+$("brand-home").addEventListener("click", () => {
+  document.querySelector('[data-tab="items"]').click();
+  $("btn-reset").click();
+});
+$("page-form").addEventListener("submit", e => {
+  e.preventDefault();
+  state.page = $("page-number").valueAsNumber;
+  renderGrid();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 $("nav-tabs").addEventListener("click", (e) => {
   const btn = e.target.closest(".tab");
   if (!btn) return;
   document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
   btn.classList.add("active");
   state.tab = btn.dataset.tab;
+  $("filter-toggle").setAttribute("aria-expanded", "false");
+  $("sort-select").options[0].hidden = state.tab !== "items";
+  if (state.tab !== "items" && state.sort === "featured") state.sort = "default";
+  else if (state.tab === "items" && state.sort === "default") state.sort = "featured";
+  $("sort-select").value = state.sort;
   state.page = 1;
   state.az = "";
   render();

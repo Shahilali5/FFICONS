@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FFICONS — Free Fire A–Z Icon Archive &amp; CDN API</title>
+  <link rel="icon" href="./app/shx.jpg" />
+  <title>SHX Team · FFICONS — Free Fire A–Z Icon Archive &amp; CDN API</title>
   <meta name="description" content="Searchable A–Z Free Fire item icons, raw PNG vault, profile icons, characters, prime badges, fonts, and free CDN API." />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="./app/styles.css" />
@@ -12,19 +13,19 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#items" id="brand-home">
-        <span class="brand-mark">FF</span>
+        <img src="./app/shx.jpg" width="56" height="56" alt="SHX Team" />
         <span class="brand-text">
-          <strong>FFICONS</strong>
-          <small>A–Z Archive &amp; CDN</small>
+          <strong>FF<b>ICONS</b></strong>
+          <small>SHX TEAM</small>
         </span>
       </a>
 
       <div class="search-wrap">
-        <span class="search-icon" aria-hidden="true">⌕</span>
+        <span class="search-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></span>
         <input
           id="search-input"
           type="search"
-          placeholder="Search name, ID, rarity:red, type:gun, tag:ob56… (press /)"
+          aria-label="Search icons" placeholder="Search by name, ID or tag…" title="Try rarity:red, type:gun or tag:ob56"
           autocomplete="off"
           spellcheck="false"
         />
@@ -54,6 +55,24 @@
 
   <main class="container">
     <section id="toolbar" class="toolbar">
+      <h1 id="section-title">All Items</h1>
+      <button id="filter-toggle" class="pill-btn outline" aria-expanded="false" aria-controls="filter-panel">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+        Filters
+      </button>
+      <div class="toolbar-right">
+        <select id="sort-select" aria-label="Sort order">
+          <option value="featured">Featured</option>
+          <option value="name-asc">Name A–Z</option>
+          <option value="name-desc">Name Z–A</option>
+          <option value="id-desc">ID ↓</option>
+          <option value="id-asc">ID ↑</option>
+          <option value="default">Default</option>
+        </select>
+      </div>
+    </section>
+
+    <div id="filter-panel" class="hidden">
       <div class="filters" id="filters-row">
         <select id="filter-rarity" aria-label="Filter by Rarity"><option value="">All Rarities</option></select>
         <select id="filter-type" aria-label="Filter by Item Type"><option value="">All Types</option></select>
@@ -66,21 +85,11 @@
         </select>
       </div>
 
-      <div class="toolbar-right">
-        <select id="sort-select" aria-label="Sort order">
-          <option value="name-asc">Name · A → Z</option>
-          <option value="name-desc">Name · Z → A</option>
-          <option value="id-desc">Item ID · New → Old</option>
-          <option value="id-asc">Item ID · Old → New</option>
-          <option value="default">Default Index</option>
-        </select>
-        <button id="btn-reset" class="pill-btn outline hidden">Reset</button>
-      </div>
-    </section>
-
-    <div id="status-bar" class="status-bar">
-      <span id="status-text">Loading FFICONS database…</span>
       <div id="az-jump" class="az-jump hidden" aria-label="A to Z quick jump"></div>
+    </div>
+    <div id="status-bar" class="status-bar">
+      <span id="status-text" role="status">Loading FFICONS database…</span>
+      <button id="btn-reset" class="hidden">Clear filters</button>
     </div>
 
     <section id="grid-view" class="grid"></section>
@@ -91,7 +100,10 @@
 
     <div id="pagination" class="pagination hidden">
       <button id="page-prev" class="pill-btn outline">← Prev</button>
-      <span id="page-info" class="page-info">Page 1 of 1</span>
+      <form id="page-form">
+        <input type="number" id="page-number" aria-label="Jump to page" min="1" required inputmode="numeric" enterkeyhint="go" />
+        <span id="page-info"></span>
+      </form>
       <button id="page-next" class="pill-btn outline">Next →</button>
     </div>
   </main>
