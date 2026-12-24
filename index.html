@@ -1,1 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FFICONS — Free Fire A–Z Icon Archive &amp; CDN API</title>
+  <meta name="description" content="Searchable A–Z Free Fire item icons, raw PNG vault, profile icons, characters, prime badges, fonts, and free CDN API." />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="./app/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#items" id="brand-home">
+        <span class="brand-mark">FF</span>
+        <span class="brand-text">
+          <strong>FFICONS</strong>
+          <small>A–Z Archive &amp; CDN</small>
+        </span>
+      </a>
 
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search name, ID, rarity:red, type:gun, tag:ob56… (press /)"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="search-clear" class="icon-btn hidden" title="Clear search" aria-label="Clear search">✕</button>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-live-sync" class="pill-btn" title="Fetch latest live OB index from ShahGCreator">
+          <span class="dot-live"></span> Live OB
+        </button>
+        <button id="btn-theme" class="icon-btn" title="Toggle Light/Dark theme" aria-label="Toggle theme">◐</button>
+        <a class="pill-btn outline" href="https://github.com/Shahilali5/FFICONS" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+
+    <nav class="tabs" id="nav-tabs" aria-label="Categories">
+      <button class="tab active" data-tab="items">All Items <span class="badge" id="count-items">…</span></button>
+      <button class="tab" data-tab="pngs">PNG Vault <span class="badge" id="count-pngs">…</span></button>
+      <button class="tab" data-tab="profiles">Profile Icons <span class="badge" id="count-profiles">…</span></button>
+      <button class="tab" data-tab="chars">Characters <span class="badge" id="count-chars">…</span></button>
+      <button class="tab" data-tab="primes">Prime <span class="badge" id="count-primes">…</span></button>
+      <button class="tab" data-tab="fonts">Fonts <span class="badge" id="count-fonts">…</span></button>
+      <button class="tab" data-tab="favorites">★ Favorites <span class="badge" id="count-favorites">0</span></button>
+      <button class="tab" data-tab="api">API &amp; Docs</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section id="toolbar" class="toolbar">
+      <div class="filters" id="filters-row">
+        <select id="filter-rarity" aria-label="Filter by Rarity"><option value="">All Rarities</option></select>
+        <select id="filter-type" aria-label="Filter by Item Type"><option value="">All Types</option></select>
+        <select id="filter-collection" aria-label="Filter by Collection"><option value="">All Collections</option></select>
+        <select id="filter-version" aria-label="Filter by OB Version"><option value="">All Versions</option></select>
+        <select id="filter-hosted" aria-label="Filter by Host Status">
+          <option value="">All Sources</option>
+          <option value="local">Hosted in FFICONS PNG/</option>
+          <option value="external">External Fallback</option>
+        </select>
+      </div>
+
+      <div class="toolbar-right">
+        <select id="sort-select" aria-label="Sort order">
+          <option value="name-asc">Name · A → Z</option>
+          <option value="name-desc">Name · Z → A</option>
+          <option value="id-desc">Item ID · New → Old</option>
+          <option value="id-asc">Item ID · Old → New</option>
+          <option value="default">Default Index</option>
+        </select>
+        <button id="btn-reset" class="pill-btn outline hidden">Reset</button>
+      </div>
+    </section>
+
+    <div id="status-bar" class="status-bar">
+      <span id="status-text">Loading FFICONS database…</span>
+      <div id="az-jump" class="az-jump hidden" aria-label="A to Z quick jump"></div>
+    </div>
+
+    <section id="grid-view" class="grid"></section>
+
+    <section id="fonts-view" class="fonts-view hidden"></section>
+
+    <section id="api-view" class="api-view hidden"></section>
+
+    <div id="pagination" class="pagination hidden">
+      <button id="page-prev" class="pill-btn outline">← Prev</button>
+      <span id="page-info" class="page-info">Page 1 of 1</span>
+      <button id="page-next" class="pill-btn outline">Next →</button>
+    </div>
+  </main>
+
+  <dialog id="detail-modal" class="modal">
+    <div class="modal-card">
+      <button id="modal-close" class="icon-btn modal-close" aria-label="Close">✕</button>
+      <div class="modal-body">
+        <div class="modal-preview-col">
+          <div id="modal-preview-box" class="preview-box bg-dark">
+            <img id="modal-img" alt="" />
+          </div>
+          <div class="bg-switcher">
+            <button class="chip active" data-bg="bg-dark">Dark</button>
+            <button class="chip" data-bg="bg-checker">Grid</button>
+            <button class="chip" data-bg="bg-light">Light</button>
+            <span id="modal-src-badge" class="src-badge">CDN</span>
+          </div>
+        </div>
+        <div class="modal-info-col">
+          <div class="modal-tags" id="modal-tags"></div>
+          <h2 id="modal-title">Item Name</h2>
+          <p id="modal-id-row" class="mono-id"></p>
+          <p id="modal-desc" class="modal-desc"></p>
+          <dl id="modal-meta" class="meta-grid"></dl>
+          <div class="modal-actions">
+            <button id="act-copy-id" class="pill-btn">Copy ID</button>
+            <button id="act-copy-cdn" class="pill-btn">Copy CDN URL</button>
+            <button id="act-copy-raw" class="pill-btn outline">Copy Raw URL</button>
+            <a id="act-download" class="pill-btn outline" download>Download PNG</a>
+            <button id="act-fav" class="pill-btn outline">★ Favorite</button>
+            <a id="act-lens" class="pill-btn outline" target="_blank" rel="noopener">Google Lens</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app/app.js"></script>
+</body>
+</html>
