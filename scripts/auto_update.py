@@ -12,6 +12,9 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from io import BytesIO
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -28,7 +31,7 @@ SHAH_ICON_BASE = "https://cdn.jsdelivr.net/gh/ShahGCreator/icon@main/PNG"
 FF_RES_BASE = "https://raw.githubusercontent.com/0xme/ff-resources/refs/heads/main/pngs/300x300"
 FF_OBB_BASE = "https://raw.githubusercontent.com/0xMe/ff-obb-pngs/refs/heads/main/SPRITES"
 
-PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+RETRY_FILE = ROOT / ".github" / "icon-retries.json"
 USER_AGENT = "FFICONS-AutoUpdater/1.0 (+https://github.com/Shahilali5/FFICONS)"
 MAX_NEW_IMAGES = int(os.environ.get("MAX_NEW_IMAGES", "500"))
 WORKERS = int(os.environ.get("DOWNLOAD_WORKERS", "16"))
@@ -157,6 +160,24 @@ def sync_shah_items() -> list[dict]:
     return normalized
 
 
+def as_png(blob: bytes | None) -> bytes | None:
+    """Some .png sources actually serve WebP or JPEG. Validate before publishing."""
+    if not blob or len(blob) > 10_000_000:
+        return None
+    try:
+        with Image.open(BytesIO(blob), formats=("PNG", "WEBP", "JPEG")) as image:
+            if image.width * image.height > 4096 * 4096:
+                return None
+            image.load()
+            if image.format == "PNG":
+                return blob
+            output = BytesIO()
+            image.convert("RGBA").save(output, format="PNG")
+            return output.getvalue()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return None
+
+
 def download_missing_pngs(shah_items: list[dict]) -> int:
     PNG_DIR.mkdir(parents=True, exist_ok=True)
     existing_ids = {p.stem for p in PNG_DIR.glob("*.png")}
@@ -168,11 +189,6 @@ def download_missing_pngs(shah_items: list[dict]) -> int:
             if isinstance(obj, dict):
                 cdn_map.update({str(k): str(v) for k, v in obj.items()})
 
-    pngs_set: set[str] = set()
-    pngs_path = ITEMID2_DIR / "pngs.json"
-    if pngs_path.exists():
-        pngs_set = set(json.loads(pngs_path.read_text("utf-8")))
-
     candidates: dict[str, str] = {}
     item_data_path = ITEMID2_DIR / "itemData.json"
     if item_data_path.exists():
@@ -183,17 +199,21 @@ def download_missing_pngs(shah_items: list[dict]) -> int:
 
     for item in shah_items:
         iid = str(item.get("itemID") or "").strip()
-        if iid and iid not in existing_ids and iid not in candidates:
+        if iid and iid not in existing_ids and not candidates.get(iid):
             candidates[iid] = str(item.get("icon") or "").strip()
 
     for iid in cdn_map:
         if iid not in existing_ids and iid not in candidates:
             candidates[iid] = ""
 
-    # Prioritize newest/highest IDs first so new OB items are uploaded first
-    missing = sorted(candidates.items(), key=lambda kv: kv[0], reverse=True)
-    if MAX_NEW_IMAGES > 0:
-        missing = missing[:MAX_NEW_IMAGES]
+    # Prioritize new IDs. Put failed IDs behind untried ones so a bad batch
+    # cannot permanently block the rest of the catalog.
+    pending = {iid for iid in candidates if iid.isascii() and iid.isdigit()}
+    previous = json.loads(RETRY_FILE.read_text()) if RETRY_FILE.exists() else []
+    queue = sorted(pending.difference(previous), key=int, reverse=True)
+    queue.extend(iid for iid in previous if iid in pending)
+    batch = queue[:MAX_NEW_IMAGES] if MAX_NEW_IMAGES > 0 else queue
+    missing = [(iid, candidates[iid]) for iid in batch]
 
     print(f"[icons] Existing: {len(existing_ids):,} | Queued this run: {len(missing):,}")
     if not missing:
@@ -206,23 +226,22 @@ def download_missing_pngs(shah_items: list[dict]) -> int:
             urls.append(cdn_map[iid])
         urls.append(f"{SHAH_ICON_BASE}/{iid}.png")
         if icon:
-            if f"{icon}.png" in pngs_set:
-                urls.append(f"{FF_RES_BASE}/{icon}.png")
+            urls.append(f"{FF_RES_BASE}/{icon}.png")
             urls.append(f"{FF_OBB_BASE}/{icon}.png")
 
         for url in urls:
-            blob = fetch_bytes(url, timeout=15)
-            if blob and len(blob) > 100 and blob.startswith(PNG_MAGIC):
+            blob = as_png(fetch_bytes(url, timeout=15))
+            if blob:
                 (PNG_DIR / f"{iid}.png").write_bytes(blob)
                 return True
         return False
 
-    saved = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        for ok in pool.map(fetch_one, missing):
-            if ok:
-                saved += 1
-
+        failed = [iid for iid, ok in zip(batch, pool.map(fetch_one, missing)) if not ok]
+    saved = len(batch) - len(failed)
+    remaining = queue[len(batch):] + failed
+    RETRY_FILE.write_text(json.dumps(remaining, separators=(",", ":")) + "\n")
+    print(f"[icons] Pending for future runs: {len(remaining):,}")
     print(f"[icons] Uploaded/saved {saved:,} new PNGs")
     return saved
 
@@ -263,6 +282,9 @@ def rebuild_manifests() -> None:
 
 
 def main() -> None:
+    index = DATA_DIR / "png_ids.json"
+    if index.exists() and not set(json.loads(index.read_text())).issubset(p.stem for p in PNG_DIR.glob("*.png")):
+        raise RuntimeError("Run in a full checkout with PNG/ available to rebuild the manifest.")
     sync_itemid2_files()
     shah_items = sync_shah_items()
     download_missing_pngs(shah_items)

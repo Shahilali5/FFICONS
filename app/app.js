@@ -109,6 +109,7 @@ function attachImageWithFallback(img, candidates, onLoaded) {
   let idx = 0;
   const tryNext = () => {
     if (idx >= candidates.length) {
+      img.onload = img.onerror = null;
       img.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' fill='%2364748b' font-size='12' font-family='sans-serif'%3ENO IMG%3C/text%3E%3C/svg%3E";
       if (onLoaded) onLoaded("Missing");
       return;
@@ -474,14 +475,21 @@ function openModal(item) {
   img.alt = item.description || id;
   $("modal-preview-box").dataset.kind = item._kind || "item";
   $("modal-src-badge").textContent = "Loading…";
+  const copyImage = $("act-copy-cdn");
+  copyImage.disabled = true;
+  copyImage.textContent = "Checking image…";
   attachImageWithFallback(img, getUrlsForItem(item), (label, resolvedUrl) => {
+    // A fallback can work before the next automatic CDN upload.
+    const hosted = resolvedUrl === cdnUrl || resolvedUrl?.startsWith("./");
+    copyImage.disabled = !resolvedUrl;
+    copyImage.textContent = !resolvedUrl ? "Image unavailable" : hosted ? "Copy CDN URL" : "Copy working URL";
+    copyImage.onclick = () => copyText(hosted ? cdnUrl : resolvedUrl, "Image URL copied");
     $("modal-src-badge").textContent = label;
     $("act-download").href = resolvedUrl || cdnUrl;
     $("act-lens").href = `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(resolvedUrl || cdnUrl)}`;
   });
 
   $("act-copy-id").onclick = () => copyText(id, "ID copied");
-  $("act-copy-cdn").onclick = () => copyText(cdnUrl, "CDN URL copied");
   $("act-copy-raw").onclick = () => copyText(rawUrl, "Raw URL copied");
   $("act-fav").textContent = state.favorites.has(favoriteKey(item)) ? "★ Saved" : "☆ Favorite";
   $("act-fav").onclick = () => {
