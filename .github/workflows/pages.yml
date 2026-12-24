@@ -26,6 +26,7 @@ jobs:
         with:
           sparse-checkout: |
             index.html
+            scripts
             app
             data
             chars
@@ -39,8 +40,7 @@ jobs:
 
       - name: Stage static site
         run: |
-          mkdir -p _site
-          cp -r index.html app data chars prime fonts LICENSE README.md _site/
+          node scripts/build-site.mjs
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

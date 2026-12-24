@@ -1,4 +1,5 @@
 PNG/
 profile/
-scripts/
+scripts/*
+!scripts/build-site.mjs
 .github/

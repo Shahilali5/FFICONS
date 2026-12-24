@@ -7,11 +7,10 @@ const FF_RES_BASE = "https://raw.githubusercontent.com/0xme/ff-resources/refs/he
 const SHAH_ICON_BASE = "https://cdn.jsdelivr.net/gh/ShahGCreator/icon@main/PNG";
 const SHAH_DATA_URL = "https://ff-item.pages.dev/data.msgpack.gz";
 const PER_PAGE = 9;
-const featured = new Map([
-  "907192401", "710040006", "211039063",
-  "904029011", "710037008", "907194206",
-  "203000979", "710045007", "907292501",
-].map((id, index) => [id, index]));
+const pages = JSON.parse(document.getElementById("catalog").textContent);
+const featured = new Set([...pages.items.ids, ...pages.pngs.ids]);
+const initialTab = document.body.dataset.section;
+const canonicalBase = new URL("./", document.querySelector('[rel="canonical"]').href);
 
 const RARITY_COLOR = {
   WHITE: "#94a3b8",
@@ -26,11 +25,11 @@ const RARITY_COLOR = {
 };
 
 const state = {
-  tab: "items",
+  tab: initialTab,
   page: 1,
   search: "",
   az: "",
-  sort: "featured",
+  sort: pages[initialTab].ids.length ? "featured" : "default",
   filters: { rarity: "", type: "", collection: "", version: "", hosted: "" },
   items: [],
   itemById: new Map(),
@@ -155,6 +154,7 @@ function mergeItems(base, extra) {
       if (!prev.icon && it.icon) prev.icon = it.icon;
     }
   }
+  galleryCache.clear();
   state.itemById = byId;
   state.items = [...byId.values()];
 }
@@ -186,31 +186,64 @@ function populateFilters() {
   fill("filter-version", [...versions].sort((a, b) => Number(b.slice(2)) - Number(a.slice(2))), "All Versions");
 }
 
-function matchesQuery(item, q) {
-  if (!q) return true;
-  const orGroups = q.split("&&").map((s) => s.trim()).filter(Boolean);
-  const hay = `${item.itemID} ${item.description} ${item.description2} ${item.icon} ${item.Rare} ${item.itemType} ${item.tag}`.toLowerCase();
+function normalizeSearch(value) {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
 
-  return orGroups.some((group) => {
-    const terms = group.split("&").map((s) => s.trim()).filter(Boolean);
-    return terms.every((term) => {
-      const m = term.match(/^([a-z]+):(.*)$/i);
-      if (m) {
-        const [, k, v] = m;
-        const val = v.toLowerCase();
-        if (k === "id") return item.itemID.toLowerCase().includes(val);
-        if (k === "rarity" || k === "rare") return (item.Rare || "").toLowerCase().includes(val);
-        if (k === "type") return (item.itemType || "").toLowerCase().includes(val);
-        if (k === "tag" || k === "ob") return (item.tag || "").toLowerCase().includes(val);
-        if (k === "icon") return (item.icon || "").toLowerCase().includes(val);
+// Compile once per search, then reuse the terms across the entire archive.
+const searchIndex = new WeakMap();
+function compileQuery(q) {
+  if (!q) return () => true;
+  const fields = { id:"itemID", rarity:"Rare", rare:"Rare", type:"itemType", tag:"tag", ob:"tag", icon:"icon" };
+  const groups = q.toLowerCase().split("&&").map(group =>
+    group.split("&").map(term => term.trim()).filter(Boolean).map(term => {
+      const match = term.match(/^([a-z]+):(.*)$/);
+      if (match && Object.hasOwn(fields, match[1])) {
+        const field = fields[match[1]];
+        return item => (item[field] || "").toLowerCase().includes(match[2]);
       }
-      return hay.includes(term.toLowerCase());
-    });
-  });
+      const words = term.split(/\s+/);
+      const compact = normalizeSearch(term);
+      return item => {
+        if (!searchIndex.has(item)) {
+          const text = [item.itemID, item.description, item.description2, item.icon, item.Rare, item.itemType, item.tag].join(" ").toLowerCase();
+          searchIndex.set(item, {text, name: normalizeSearch(item.description || "")});
+        }
+        const {text, name} = searchIndex.get(item);
+        return (compact && name.includes(compact)) || words.every(word => text.includes(word));
+      };
+    })
+  ).filter(group => group.length);
+  return item => groups.some(group => group.every(test => test(item)));
+}
+
+const galleryCache = new Map();
+function galleryItem(id, kind) {
+  const meta = state.itemById.get(id);
+  if (kind === "prime") {
+    return {itemID:id, description:"Prime " + id.match(/\d+/)[0], itemType:"PRIME_BADGE", Rare:"ORANGE", _kind:kind};
+  }
+  const label = {char:"Character", profile:"Profile", png:"PNG"}[kind];
+  return {
+    ...meta, itemID:id, description:meta?.description || `${label} #${id}`,
+    itemType:kind === "png" ? meta?.itemType || "PNG" : label.toUpperCase(),
+    Rare:meta?.Rare || "NONE", _kind:kind
+  };
+}
+
+function favoriteKey(item) {
+  return item._kind ? item._kind + ":" + item.itemID : item.itemID;
+}
+
+function savedItem(key) {
+  const [kind, id] = key.split(":");
+  if (id) return galleryItem(id, kind);
+  if (state.manifest.primes.includes(key)) return galleryItem(key, "prime");
+  return state.itemById.get(key) || galleryItem(key, state.pngSet.has(key) ? "png" : "profile");
 }
 
 function buildActiveList() {
-  const q = state.search.trim();
+  const matches = compileQuery(state.search.trim());
   const az = state.az;
   let list = [];
 
@@ -223,42 +256,31 @@ function buildActiveList() {
       if (state.filters.hosted === "local" && !state.pngSet.has(it.itemID)) return false;
       if (state.filters.hosted === "external" && state.pngSet.has(it.itemID)) return false;
       if (az && !(it.description || "").toUpperCase().startsWith(az)) return false;
-      return matchesQuery(it, q);
+      return matches(it);
     });
-  } else if (state.tab === "pngs") {
-    list = state.pngIds
-      .filter((id) => !q || id.includes(q))
-      .map((id) => {
-        const meta = state.itemById.get(id);
-        return { itemID: id, description: meta?.description || `PNG #${id}`, Rare: meta?.Rare || "NONE", itemType: meta?.itemType || "PNG", _kind: "png" };
-      });
-  } else if (state.tab === "profiles") {
-    list = state.profileIds
-      .filter((id) => !q || id.includes(q))
-      .map((id) => ({ itemID: id, description: `Profile #${id}`, Rare: "NONE", itemType: "PROFILE_ICON", _kind: "profile" }));
-  } else if (state.tab === "chars") {
-    list = state.manifest.chars
-      .map((id) => {
-        const meta = state.itemById.get(id);
-        return { itemID: id, description: meta?.description || `Character #${id}`, description2: meta?.description2 || "", Rare: meta?.Rare || "NONE", itemType: "CHARACTER", _kind: "char" };
-      })
-      .filter((it) => (!az || it.description.toUpperCase().startsWith(az)) && matchesQuery(it, q));
-  } else if (state.tab === "primes") {
-    list = state.manifest.primes
-      .filter((f) => !q || f.toLowerCase().includes(q.toLowerCase()))
-      .map((f) => ({ itemID: f, description: f.replace(".png", "").toUpperCase(), Rare: "ORANGE", itemType: "PRIME_BADGE", _kind: "prime" }));
-  } else if (state.tab === "favorites") {
-    list = [...state.favorites].map((id) => {
-      const meta = state.itemById.get(id);
-      if (meta) return meta;
-      return { itemID: id, description: `Saved #${id}`, Rare: "NONE", itemType: state.pngSet.has(id) ? "PNG" : "PROFILE_ICON", _kind: state.pngSet.has(id) ? "png" : "profile" };
-    }).filter((it) => matchesQuery(it, q));
+  } else {
+    const sources = {
+      pngs: [state.pngIds, "png"],
+      profiles: [state.profileIds, "profile"],
+      chars: [state.manifest.chars, "char"],
+      primes: [state.manifest.primes, "prime"],
+    };
+    if (state.tab === "favorites") {
+      list = [...state.favorites].map(savedItem);
+    } else {
+      const [ids, kind] = sources[state.tab];
+      if (!galleryCache.has(kind)) galleryCache.set(kind, ids.map(id => galleryItem(id, kind)));
+      list = galleryCache.get(kind);
+    }
+    list = list.filter(it => (!az || it.description.toUpperCase().startsWith(az)) && matches(it));
   }
 
   const s = state.sort;
-  if (s === "featured" && state.tab === "items") {
-    const rank = item => featured.get(item.itemID) ?? featured.size;
-    list.sort((a, b) => rank(a) - rank(b));
+  if (s === "featured") {
+    const ids = pages[state.tab].ids;
+    const ranks = new Map(ids.map((id,index) => [id,index]));
+    const rank = item => ranks.get(item.itemID) ?? ids.length;
+    list.sort((a,b) => rank(a) - rank(b));
   } else if (s === "name-asc") list.sort((a, b) => (a.description || a.itemID).localeCompare(b.description || b.itemID));
   else if (s === "name-desc") list.sort((a, b) => (b.description || b.itemID).localeCompare(a.description || a.itemID));
   else if (s === "id-asc") list.sort((a, b) => a.itemID.localeCompare(b.itemID, undefined, { numeric: true }));
@@ -284,8 +306,8 @@ function renderGrid() {
   const grid = $("grid-view");
   const pag = $("pagination");
   const total = state.filtered.length;
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-  if (state.page > pages) state.page = pages;
+  const pageCount = Math.max(1, Math.ceil(total / PER_PAGE));
+  if (state.page > pageCount) state.page = pageCount;
 
   const start = (state.page - 1) * PER_PAGE;
   const slice = state.filtered.slice(start, start + PER_PAGE);
@@ -294,7 +316,10 @@ function renderGrid() {
   grid.innerHTML = "";
 
   if (!slice.length) {
-    grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;">No matching items found.</div>`;
+    const message = state.tab === "favorites" && !state.favorites.size
+      ? "Tap the star on an image to save it here."
+      : "No matches. Try a shorter name or clear the filters.";
+    grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;">${message}</div>`;
     pag.classList.add("hidden");
     return;
   }
@@ -303,7 +328,8 @@ function renderGrid() {
   for (const item of slice) {
     const card = document.createElement("article");
     card.className = "card";
-    const isFav = state.favorites.has(item.itemID);
+    card.dataset.kind = item._kind || "item";
+    const isFav = state.favorites.has(favoriteKey(item));
     card.style.setProperty("--rarity", RARITY_COLOR[item.Rare] || "var(--border)");
     card.innerHTML = `
       <button class="card-open">
@@ -314,8 +340,13 @@ function renderGrid() {
       <button class="card-fav ${isFav ? "saved" : ""}" aria-pressed="${isFav}" aria-label="Favorite" title="Toggle favorite">${isFav ? "★" : "☆"}</button>
     `;
     card.querySelector(".card-title").textContent = item.description || "(Unnamed)";
-    card.querySelector(".card-sub").textContent = "#" + item.itemID;
+    card.querySelector(".card-sub").textContent = item._kind === "prime" ? item.itemID : "#" + item.itemID;
+    card.querySelector("img").alt = "Free Fire " + (item.description || item.itemID);
+    card.querySelector(".card-fav").setAttribute("aria-label", "Favorite " + item.description);
     const urls = getUrlsForItem(item);
+    if (item._kind === "profile" && pages.profiles.ids.includes(item.itemID)) {
+      urls.unshift({url: `./app/badges/${item.itemID}.png`});
+    }
     if (featured.has(item.itemID) && (!item._kind || item._kind === "png")) {
       urls.unshift({ url: `./app/featured/${item.itemID}.webp` });
     }
@@ -323,10 +354,10 @@ function renderGrid() {
 
     card.querySelector(".card-fav").addEventListener("click", (e) => {
       e.stopPropagation();
-      toggleFavorite(item.itemID);
-      e.currentTarget.classList.toggle("saved", state.favorites.has(item.itemID));
-      e.currentTarget.setAttribute("aria-pressed", state.favorites.has(item.itemID));
-      e.currentTarget.textContent = state.favorites.has(item.itemID) ? "★" : "☆";
+      toggleFavorite(favoriteKey(item));
+      e.currentTarget.classList.toggle("saved", state.favorites.has(favoriteKey(item)));
+      e.currentTarget.setAttribute("aria-pressed", state.favorites.has(favoriteKey(item)));
+      e.currentTarget.textContent = state.favorites.has(favoriteKey(item)) ? "★" : "☆";
     });
 
     card.querySelector(".card-open").addEventListener("click", () => openModal(item));
@@ -334,12 +365,12 @@ function renderGrid() {
   }
   grid.appendChild(frag);
 
-  pag.classList.toggle("hidden", pages <= 1);
+  pag.classList.toggle("hidden", pageCount <= 1);
   $("page-number").value = state.page;
-  $("page-number").max = pages;
-  $("page-info").textContent = `/ ${pages.toLocaleString()}`;
+  $("page-number").max = pageCount;
+  $("page-info").textContent = `/ ${pageCount.toLocaleString()}`;
   $("page-prev").disabled = state.page <= 1;
-  $("page-next").disabled = state.page >= pages;
+  $("page-next").disabled = state.page >= pageCount;
 }
 
 function renderFonts() {
@@ -353,13 +384,14 @@ function renderFonts() {
     return `
       <div class="panel">
         <h3>${f}</h3>
-        <div class="font-sample" style="font-family:'${face}',sans-serif">${sample}</div>
+        <div class="font-sample" style="font-family:'${face}',sans-serif"></div>
         <div class="modal-actions">
           <a class="pill-btn" href="./fonts/${f}" download>Download TTF</a>
           <button class="pill-btn outline" onclick="navigator.clipboard.writeText('${CDN_BASE}/fonts/${f}')">Copy CDN URL</button>
         </div>
       </div>`;
   }).join("");
+  el.querySelectorAll(".font-sample").forEach(node => node.textContent = sample);
   $("status-text").textContent = `${state.manifest.fonts.length} fonts available (type in search bar to preview custom text)`;
 }
 
@@ -439,6 +471,8 @@ function openModal(item) {
   `;
 
   const img = $("modal-img");
+  img.alt = item.description || id;
+  $("modal-preview-box").dataset.kind = item._kind || "item";
   $("modal-src-badge").textContent = "Loading…";
   attachImageWithFallback(img, getUrlsForItem(item), (label, resolvedUrl) => {
     $("modal-src-badge").textContent = label;
@@ -449,11 +483,11 @@ function openModal(item) {
   $("act-copy-id").onclick = () => copyText(id, "ID copied");
   $("act-copy-cdn").onclick = () => copyText(cdnUrl, "CDN URL copied");
   $("act-copy-raw").onclick = () => copyText(rawUrl, "Raw URL copied");
-  $("act-fav").textContent = state.favorites.has(id) ? "★ Saved" : "☆ Favorite";
+  $("act-fav").textContent = state.favorites.has(favoriteKey(item)) ? "★ Saved" : "☆ Favorite";
   $("act-fav").onclick = () => {
-    toggleFavorite(id);
+    toggleFavorite(favoriteKey(item));
     if (state.tab !== "favorites") renderGrid();
-    $("act-fav").textContent = state.favorites.has(id) ? "★ Saved" : "☆ Favorite";
+    $("act-fav").textContent = state.favorites.has(favoriteKey(item)) ? "★ Saved" : "☆ Favorite";
   };
 
   dlg.showModal();
@@ -468,11 +502,15 @@ function toggleFavorite(id) {
 }
 
 function render() {
+  const url = new URL(location.href);
+  if (state.search && !["api","favorites","fonts"].includes(state.tab)) url.searchParams.set("q", state.search);
+  else url.searchParams.delete("q");
+  if (url.href !== location.href) history.replaceState(history.state, "", url);
   const isItems = state.tab === "items";
   const isFonts = state.tab === "fonts";
   const isApi = state.tab === "api";
 
-  $("section-title").textContent = document.querySelector(".tab.active").firstChild.textContent.trim();
+
   $("filter-toggle").classList.toggle("hidden", !isItems && state.tab !== "chars");
   $("filter-panel").classList.toggle("hidden", $("filter-toggle").getAttribute("aria-expanded") !== "true");
   $("toolbar").classList.toggle("hidden", isFonts || isApi);
@@ -520,6 +558,8 @@ async function syncLiveOB(silent = false) {
 }
 
 async function init() {
+  updateSection();
+  restoreQuery();
   const savedTheme = localStorage.getItem("fficons:theme") || "dark";
   document.documentElement.dataset.theme = savedTheme;
   $("count-favorites").textContent = state.favorites.size;
@@ -562,32 +602,71 @@ $("filter-toggle").addEventListener("click", e => {
   const hidden = $("filter-panel").classList.toggle("hidden");
   e.currentTarget.setAttribute("aria-expanded", String(!hidden));
 });
-$("brand-home").addEventListener("click", () => {
-  document.querySelector('[data-tab="items"]').click();
-  $("btn-reset").click();
-});
+function updateSection() {
+  const page = pages[state.tab];
+  document.body.dataset.section = state.tab;
+  const url = new URL(page.path, canonicalBase).href;
+  document.title = page.title + " | FFICONS by SHX Team";
+  document.querySelector('[rel="canonical"]').href = url;
+  document.querySelector('[name="robots"]').content = state.tab === "favorites" ? "noindex,follow" : "index,follow,max-image-preview:large";
+  document.querySelector('[name="description"]').content = page.description;
+  for (const [key, value] of Object.entries({title:page.title,description:page.description,url})) {
+    document.querySelector(`[property="og:${key}"]`).content = value;
+  }
+  if (JSON.parse($("schema").textContent).url !== url) {
+    $("schema").textContent = JSON.stringify({"@context":"https://schema.org","@type":"CollectionPage",name:page.title,description:page.description,url});
+  }
+  $("section-title").textContent = page.title;
+  $("section-details").textContent = page.description;
+  $("search-input").placeholder = page.placeholder;
+  document.querySelector(".search-wrap").classList.toggle("hidden", !page.placeholder);
+  $("sort-select").options[0].hidden = !page.ids.length;
+  $("sort-select").value = state.sort;
+  $("filter-toggle").setAttribute("aria-expanded", "false");
+  for (const tab of document.querySelectorAll(".tab")) {
+    const active = tab.dataset.tab === state.tab;
+    tab.classList.toggle("active", active);
+    if (active) {
+      tab.setAttribute("aria-current","page");
+      tab.scrollIntoView?.({block:"nearest",inline:"nearest"});
+    } else tab.removeAttribute("aria-current");
+  }
+}
+
+function restoreQuery() {
+  state.search = new URL(location.href).searchParams.get("q") || "";
+  $("search-input").value = state.search;
+  $("search-clear").classList.toggle("hidden", !state.search);
+}
+
+function switchSection(tab) {
+  clearTimeout(searchTimer);
+  state.tab = tab;
+  state.sort = pages[tab].ids.length ? "featured" : "default";
+  updateSection();
+  resetFilters();
+  restoreQuery();
+  render();
+}
+
+function navigate(e) {
+  const link = e.target.closest("a");
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  e.preventDefault();
+  const tab = link.dataset.tab || "items";
+  if (link.href !== location.href) history.pushState({tab}, "", link.href);
+  switchSection(tab);
+}
+$("brand-home").addEventListener("click", navigate);
+$("nav-tabs").addEventListener("click", navigate);
+window.addEventListener("popstate", e => switchSection(e.state?.tab || initialTab));
+
 $("page-form").addEventListener("submit", e => {
   e.preventDefault();
   state.page = $("page-number").valueAsNumber;
   renderGrid();
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
-$("nav-tabs").addEventListener("click", (e) => {
-  const btn = e.target.closest(".tab");
-  if (!btn) return;
-  document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
-  btn.classList.add("active");
-  state.tab = btn.dataset.tab;
-  $("filter-toggle").setAttribute("aria-expanded", "false");
-  $("sort-select").options[0].hidden = state.tab !== "items";
-  if (state.tab !== "items" && state.sort === "featured") state.sort = "default";
-  else if (state.tab === "items" && state.sort === "default") state.sort = "featured";
-  $("sort-select").value = state.sort;
-  state.page = 1;
-  state.az = "";
-  render();
-});
-
 let searchTimer;
 $("search-input").addEventListener("input", (e) => {
   state.search = e.target.value;
@@ -632,7 +711,7 @@ $("sort-select").addEventListener("change", (e) => {
   render();
 });
 
-$("btn-reset").addEventListener("click", () => {
+function resetFilters() {
   $("search-input").value = "";
   state.search = "";
   state.az = "";
@@ -640,6 +719,10 @@ $("btn-reset").addEventListener("click", () => {
   ["filter-rarity", "filter-type", "filter-collection", "filter-version", "filter-hosted"].forEach((id) => ($(id).value = ""));
   $("search-clear").classList.add("hidden");
   state.page = 1;
+}
+
+$("btn-reset").addEventListener("click", () => {
+  resetFilters();
   render();
 });
 

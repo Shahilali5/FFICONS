@@ -8,6 +8,12 @@
 
 ---
 
+## Free Fire Items Library
+
+[Search the library](https://shahilali5.github.io/FFICONS/) or browse the [Free Fire Items Vault](https://shahilali5.github.io/FFICONS/items-vault.html). Gallery searches can be shared by copying the page URL.
+
+Run `node scripts/build-site.mjs` with Node.js 20 or newer and serve the generated `_site/` directory. The build uses the category catalog in `index.html` to generate the category pages and sitemap. GitHub Pages and Vercel run the same build.
+
 ## Table of Contents
 - [Quick Start](#quick-start)
 - [API Documentation](#api-documentation)

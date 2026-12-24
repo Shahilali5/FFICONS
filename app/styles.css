@@ -359,3 +359,60 @@ button:disabled { opacity: .45; cursor: default; }
   z-index: 90;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Library headings and gallery formats */
+.intro { margin-bottom: 16px; }
+.intro h1 { font-size: clamp(21px, 5.6vw, 36px); letter-spacing: -.04em; }
+.intro p { margin: 9px 0 0; max-width: 74ch; color: var(--muted); }
+#status-text { margin-right: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+.status-bar { margin: 0 0 12px; }
+#btn-reset { margin-top: 8px; font-weight: 600; }
+.tab { display: flex; align-items: center; gap: 3px; }
+.tabs { gap: 20px; }
+.card-open { color: var(--text); }
+.card-thumb { border-bottom-color: var(--rarity, var(--border)); }
+.card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-height: 2.8em;
+  line-height: 1.4;
+}
+.card[data-kind="char"] .card-thumb {
+  aspect-ratio: 11/15;
+  padding: 4% 0 2%;
+  background: radial-gradient(ellipse at 50% 85%, #ff24462e, transparent 70%),
+    repeating-linear-gradient(115deg, transparent 0 15px, #8881 16px 17px),var(--surface-2);
+}
+.card[data-kind="profile"] .card-thumb,
+.card[data-kind="prime"] .card-thumb {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #9c79ff35, transparent 67%),var(--surface-2);
+  border-bottom-color: #9674ee;
+}
+.card[data-kind="prime"] .card-thumb {
+  background: radial-gradient(circle, #ffb42336, transparent 69%),var(--surface-2);
+  border-bottom-color: #e9ae49;
+}
+.card:is([data-kind="profile"],[data-kind="prime"]) img {
+  width: min(58%,96px);
+  height: auto;
+  max-height: 80%;
+  filter: drop-shadow(0 6px 7px #0005);
+}
+.card[data-kind="prime"] .card-title { min-height: 0; }
+.card[data-kind="prime"] .card-open { text-align: center; }
+.preview-box[data-kind="char"] { aspect-ratio: 11/16; padding: 6px; }
+.preview-box img { min-width: 0; min-height: 0; width: 100%; height: 100%; }
+.preview-box:is([data-kind="profile"],[data-kind="prime"]) img { max-width: 115px; }
+@media (max-width: 740px) {
+  .intro { margin-bottom: 10px; }
+  .intro p { font-size: 12px; margin-top: 6px; }
+  #status-text { font-size: 11px; }
+  .toolbar { flex-wrap: nowrap; }
+  .toolbar #status-text { min-width: 0; }
+  .tabs { gap: 16px; }
+}

@@ -4,15 +4,113 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="./app/shx.jpg" />
-  <title>SHX Team · FFICONS — Free Fire A–Z Icon Archive &amp; CDN API</title>
-  <meta name="description" content="Searchable A–Z Free Fire item icons, raw PNG vault, profile icons, characters, prime badges, fonts, and free CDN API." />
+  <title>Free Fire Items Library | FFICONS by SHX Team</title>
+  <meta name="description" content="Search Free Fire skins, outfits, weapons and bundles by name or item ID. Open an icon to copy its ID, download the image or get its CDN link." />
+  <meta name="robots" content="index,follow,max-image-preview:large" />
+  <link rel="canonical" href="https://shahilali5.github.io/FFICONS/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FFICONS by SHX Team" />
+  <meta property="og:title" content="Free Fire Items Library" />
+  <meta property="og:description" content="Search Free Fire skins, outfits, weapons and bundles by name or item ID. Open an icon to copy its ID, download the image or get its CDN link." />
+  <meta property="og:url" content="https://shahilali5.github.io/FFICONS/" />
+  <meta property="og:image" content="https://shahilali5.github.io/FFICONS/app/shx.jpg" />
+  <meta name="twitter:card" content="summary" />
+  <script id="schema" type="application/ld+json">{}</script>
+  <script id="catalog" type="application/json">{
+  "items": {
+    "path": "./",
+    "title": "Free Fire Items Library",
+    "description": "Search Free Fire skins, outfits, weapons and bundles by name or item ID. Open an icon to copy its ID, download the image or get its CDN link.",
+    "placeholder": "Search items, skins or IDs…",
+    "ids": [
+      "907192401",
+      "710040006",
+      "211039063",
+      "904029011",
+      "710037008",
+      "907194206",
+      "203000979",
+      "710045007",
+      "907292501"
+    ]
+  },
+  "pngs": {
+    "path": "items-vault.html",
+    "title": "Free Fire Items Vault",
+    "description": "Browse Free Fire item icons for vehicles, gloo walls, backpacks and weapons. Find an image by name or ID and copy its PNG link.",
+    "placeholder": "Search the vault by name or ID…",
+    "ids": [
+      "908026004",
+      "907001916",
+      "907001415",
+      "209000006",
+      "908000018",
+      "904000002",
+      "907102233",
+      "908026001",
+      "907001814"
+    ]
+  },
+  "profiles": {
+    "path": "profile-icons.html",
+    "title": "Free Fire Profile Icons",
+    "description": "Find Free Fire profile pictures and badges by name or ID. Preview each icon and copy its image link.",
+    "placeholder": "Search badges, avatars or IDs…",
+    "ids": [
+      "1001000001",
+      "1001000002",
+      "1001000003",
+      "1001000004",
+      "1001000005",
+      "1001000006",
+      "1001000007",
+      "1001000008",
+      "1001000009"
+    ]
+  },
+  "chars": {
+    "path": "characters.html",
+    "title": "Free Fire Characters",
+    "description": "Explore full-length Free Fire character art. Search by character name or ID, from Kelly and Olivia to Moco and Laura.",
+    "placeholder": "Search character names or IDs…",
+    "ids": []
+  },
+  "primes": {
+    "path": "prime-badges.html",
+    "title": "Free Fire Prime Badges",
+    "description": "Compare Free Fire Prime badges from level 0 to 8. Select a badge to view the image or copy its direct link.",
+    "placeholder": "Search Prime levels 0–8…",
+    "ids": []
+  },
+  "fonts": {
+    "path": "fonts.html",
+    "title": "Free Fire Font Preview",
+    "description": "Preview your player name or guild text in four fonts and download the font files.",
+    "placeholder": "Type a name to preview…",
+    "ids": []
+  },
+  "favorites": {
+    "path": "favorites.html",
+    "title": "Saved Free Fire Items",
+    "description": "View your favorite Free Fire icons, badges and characters saved in this browser.",
+    "placeholder": "Search your favorites…",
+    "ids": []
+  },
+  "api": {
+    "path": "icon-api.html",
+    "title": "Free Fire Icon API",
+    "description": "Test Free Fire item IDs and get CDN URLs for icons, characters and badges with JavaScript, Python and cURL examples.",
+    "placeholder": "",
+    "ids": []
+  }
+}</script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="./app/styles.css" />
 </head>
-<body>
+<body data-section="items">
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#items" id="brand-home">
+      <a class="brand" href="./" id="brand-home">
         <img src="./app/shx.jpg" width="56" height="56" alt="SHX Team" />
         <span class="brand-text">
           <strong>FF<b>ICONS</b></strong>
@@ -42,20 +140,24 @@
     </div>
 
     <nav class="tabs" id="nav-tabs" aria-label="Categories">
-      <button class="tab active" data-tab="items">All Items <span class="badge" id="count-items">…</span></button>
-      <button class="tab" data-tab="pngs">PNG Vault <span class="badge" id="count-pngs">…</span></button>
-      <button class="tab" data-tab="profiles">Profile Icons <span class="badge" id="count-profiles">…</span></button>
-      <button class="tab" data-tab="chars">Characters <span class="badge" id="count-chars">…</span></button>
-      <button class="tab" data-tab="primes">Prime <span class="badge" id="count-primes">…</span></button>
-      <button class="tab" data-tab="fonts">Fonts <span class="badge" id="count-fonts">…</span></button>
-      <button class="tab" data-tab="favorites">★ Favorites <span class="badge" id="count-favorites">0</span></button>
-      <button class="tab" data-tab="api">API &amp; Docs</button>
+      <a class="tab active" data-tab="items" href="./">All Items <span class="badge" id="count-items">…</span></a>
+      <a class="tab" data-tab="pngs" href="items-vault.html">Items Vault <span class="badge" id="count-pngs">…</span></a>
+      <a class="tab" data-tab="profiles" href="profile-icons.html">Profile Icons <span class="badge" id="count-profiles">…</span></a>
+      <a class="tab" data-tab="chars" href="characters.html">Characters <span class="badge" id="count-chars">…</span></a>
+      <a class="tab" data-tab="primes" href="prime-badges.html">Prime Badges <span class="badge" id="count-primes">…</span></a>
+      <a class="tab" data-tab="fonts" href="fonts.html">Fonts <span class="badge" id="count-fonts">…</span></a>
+      <a class="tab" data-tab="favorites" href="favorites.html">★ Favorites <span class="badge" id="count-favorites">0</span></a>
+      <a class="tab" data-tab="api" href="icon-api.html">API &amp; Docs</a>
     </nav>
   </header>
 
   <main class="container">
+    <div class="intro">
+      <h1 id="section-title">Free Fire Items Library</h1>
+      <p id="section-details">Search Free Fire skins, outfits, weapons and bundles by name or item ID. Open an icon to copy its ID, download the image or get its CDN link.</p>
+    </div>
     <section id="toolbar" class="toolbar">
-      <h1 id="section-title">All Items</h1>
+      <span id="status-text" role="status">Loading library…</span>
       <button id="filter-toggle" class="pill-btn outline" aria-expanded="false" aria-controls="filter-panel">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
         Filters
@@ -88,11 +190,11 @@
       <div id="az-jump" class="az-jump hidden" aria-label="A to Z quick jump"></div>
     </div>
     <div id="status-bar" class="status-bar">
-      <span id="status-text" role="status">Loading FFICONS database…</span>
+
       <button id="btn-reset" class="hidden">Clear filters</button>
     </div>
 
-    <section id="grid-view" class="grid"></section>
+    <section id="grid-view" class="grid" aria-label="Gallery"></section>
 
     <section id="fonts-view" class="fonts-view hidden"></section>
 
